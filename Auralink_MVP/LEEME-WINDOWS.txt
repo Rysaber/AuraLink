@@ -1,0 +1,13 @@
+AURALINK | Ventana de Windows
+
+1. Cierra la ventana del Auralink anterior para liberar el puerto 8765.
+2. Extrae todo el ZIP en una carpeta nueva. Conserva el ZIP original.
+3. Haz doble clic en Auralink.pyw. Si no se abre, prueba ABRIR AURALINK.vbs.
+4. Pulsa Iniciar. Abre en Safari la direccion que aparece.
+5. Pulsa Conectar y reproducir como antes. Despues selecciona tu radio Bluetooth en iPhone.
+6. Detener o cerrar la ventana finaliza este servidor.
+
+Usa la misma instalacion de Python y las dependencias con que ya probaste run.bat.
+Si faltan dependencias, ejecuta run.bat una vez y cierralo antes de abrir la ventana.
+Usa una red privada de confianza: el servidor original no autentica a los receptores.
+Esta version no cambia el audio, el buffer ni el comportamiento con pantalla bloqueada.
