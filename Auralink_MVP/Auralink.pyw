@@ -60,8 +60,13 @@ class Panel:
         self.output.config(text="Buscando dispositivo…")
         self.address.set("Buscando dirección local…")
         try:
+            if getattr(sys, "frozen", False):
+                server = Path(sys.executable).resolve().parent / "AuralinkServer" / "AuralinkServer.exe"
+                command = [str(server)]
+            else:
+                command = [sys.executable, "-u", str(ROOT / "server.py")]
             self.proc = subprocess.Popen(
-                [sys.executable, "-u", str(ROOT / "server.py")],
+                command,
                 cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
                 env={**os.environ, "PYTHONIOENCODING": "utf-8"},

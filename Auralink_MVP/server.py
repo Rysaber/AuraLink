@@ -1,11 +1,15 @@
 import asyncio
 import socket
+import sys
 import threading
 from pathlib import Path
 
 import numpy as np
 import soundcard as sc
 from aiohttp import web
+
+if getattr(sys, "frozen", False):
+    sys.stdout.reconfigure(line_buffering=True, write_through=True)
 
 ROOT = Path(__file__).resolve().parent
 RATE = 48_000
