@@ -565,7 +565,7 @@ class View:
 
         self.image(("qr", url), 34, 362, 134, 134, paint)
 
-        self.text(184, 377, "Abre en tu iPhone", 15, TEXT, True)
+        self.text(184, 377, "Abre en tu dispositivo", 15, TEXT, True)
         hint = "Escanea con la cámara" if url else "Aquí aparecerá el código"
         self.text(184, 399, hint, 12, MUTED)
         if url:
