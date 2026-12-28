@@ -14,6 +14,23 @@ from aura_ui import ACCENT, ERROR, LIVE, MUTED
 ROOT = Path(__file__).resolve().parent
 URL_MARKER = "En tu iPhone: "
 DEVICE_MARKER = "[Auralink] Capturando salida de Windows: "
+RECEIVER_MARKER = "[Auralink] Receptores: "
+
+
+def set_icon(root):
+    icon = ROOT / "auralink.ico"
+    try:
+        # El recurso original contiene un PNG con extensión .ico.
+        image = tk.PhotoImage(master=root, file=str(icon), format="png")
+        sizes = [image.subsample(max(1, round(image.width() / size)))
+                 for size in (16, 32, 48, 256)]
+        root.iconphoto(True, *sizes)
+        root.iconphoto(False, *sizes)
+    except tk.TclError:
+        try:
+            root.iconbitmap(default=str(icon))
+        except tk.TclError:
+            pass
 
 def read_line(line):
     line = line.strip()
@@ -23,7 +40,11 @@ def read_line(line):
             return "url", url
     if line.startswith(DEVICE_MARKER):
         return "device", line[len(DEVICE_MARKER):]
-    if "[ERROR DE CAPTURA]" in line or "Traceback" in line:
+    if line.startswith(RECEIVER_MARKER):
+        count = line[len(RECEIVER_MARKER):]
+        if count.isdecimal():
+            return "receivers", int(count)
+    if "[ERROR DE CAPTURA]" in line:
         return "error", line
     return "log", line
 
@@ -32,6 +53,7 @@ class Panel:
         self.root, self.proc, self.events = root, None, queue.Queue()
         self.url_value, self.lines, self.failed, self.device = "", [], False, ""
         root.title("Auralink | Audio local")
+        set_icon(root)
         root.configure(bg=aura_ui.BG)
         root.resizable(False, False)
         root.protocol("WM_DELETE_WINDOW", self.close)
@@ -45,6 +67,8 @@ class Panel:
 
     def controls(self):
         active = self.proc is not None
+        if not active or self.failed:
+            self.view.receiver_connected = False
         self.start_button.config(state="disabled" if active else "normal")
         self.stop_button.config(state="normal" if active else "disabled")
         self.copy_button.config(state="normal" if active and self.url_value and not self.failed else "disabled")
@@ -89,19 +113,25 @@ class Panel:
             for _ in range(100):
                 event, value = self.events.get_nowait()
                 if event == "exit":
+                    # Detener sustituye la cola, así que esta salida es inesperada.
                     self.proc = None
+                    self.failed = True
                     self.url_value = ""
-                    self.status.config(text="●  Detenido" if value == 0 else "●  Error al iniciar",
-                                       fg=MUTED if value == 0 else ERROR)
+                    self.lines.append(f"El servidor terminó inesperadamente (código {value}).")
+                    self.status.config(text="●  Error del servidor", fg=ERROR)
                     self.address.set("Consulta el registro en Detalles.")
                     self.output.config(text="—")
                 else:
                     self.lines.append(value.rstrip())
                     self.lines = self.lines[-150:]
                     kind, item = read_line(value)
+                    if kind == "log":
+                        continue
                     if kind == "device":
                         self.device = item
                         self.output.config(text=item)
+                    elif kind == "receivers":
+                        self.view.receiver_connected = item > 0 and not self.failed
                     elif kind == "url":
                         self.url_value = item
                         self.address.set(item)
@@ -141,6 +171,9 @@ class Panel:
         self.root.destroy()
 
 if __name__ == "__main__":
+    if sys.platform == "win32":
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Auralink.Desktop")
     aura_ui.enable_dpi_awareness()
     window = tk.Tk()
     Panel(window)

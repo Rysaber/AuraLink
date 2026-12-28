@@ -4,7 +4,9 @@ Todo se dibuja con Tkinter puro: no hay dependencias nuevas.
 """
 import math
 import sys
+import time
 import tkinter as tk
+from itertools import chain
 from tkinter.font import Font, families
 
 # Paleta: negro y morado
@@ -25,7 +27,8 @@ ACCENT = VIOLET_LIGHT
 
 W, H = 400, 660  # tamaño de diseño (píxeles a 100 %)
 ORB_Y, ORB_HALF = 176, 112
-PULSE_FRAMES = 24
+PULSE_PERIOD = 2.16  # 24 fotogramas originales de 90 ms
+PULSE_FRAMES = round(PULSE_PERIOD * 30)
 
 
 def enable_dpi_awareness():
@@ -270,7 +273,12 @@ class View:
         self.address.trace_add("write", lambda *_: self.redraw())
 
         self.hover = self.focus = None
-        self.frame, self.animating, self.ready = 0, False, False
+        self.frame, self.ready = 0, False
+        self.pulse_after = None
+        self.receiver_connected = False
+        self.active_seconds = 0
+        self.orb_item = self.orb_key = None
+        self.canvas.bind("<Destroy>", self.stop_pulse, add="+")
         self.orbs, self.bases, self.images = {}, {}, {}
         self.annulus = None
         self.build_background()
@@ -360,7 +368,12 @@ class View:
             part = self.orb_base(mode)
             if mode.startswith("on"):
                 part = self.add_waves(part, frame)
-            self.orbs[key] = part.photo(self.root)
+                # PPM binario evita convertir cada píxel del pulso a texto hexadecimal.
+                header = f"P6\n{part.w} {part.h}\n255\n".encode("ascii")
+                pixels = b"".join(bytes(chain.from_iterable(row)) for row in part.px)
+                self.orbs[key] = tk.PhotoImage(master=self.root, data=header + pixels, format="PPM")
+            else:
+                self.orbs[key] = part.photo(self.root)
         return self.orbs[key]
 
     def orb_base(self, mode):
@@ -403,7 +416,7 @@ class View:
         waves = []
         for k in range(3):
             t = (k + frame / PULSE_FRAMES) / 3
-            waves.append((self.s(68 + 42 * t), .6 * (1 - t)))
+            waves.append(((68 + 42 * t) * self.scale, .6 * (1 - t)))
         part = base.copy(0, 0, base.w, base.h)
         color, edge = rgb(VIOLET_LIGHT), .5 + .8 * self.scale
         for x, y, d in self.annulus:
@@ -422,20 +435,46 @@ class View:
         return ("on" if on else "off") + ("-hover" if self.hover == "orb" else "")
 
     def draw_orb(self):
-        mode = self.orb_mode()
-        self.canvas.delete("orb")
-        self.canvas.create_image(self.s(W / 2), self.s(ORB_Y),
-                                 image=self.orb_image(mode, self.frame), tags="orb")
-        if self.focus == "orb":
-            self.outline(W / 2 - 72, ORB_Y - 72, W / 2 + 72, ORB_Y + 72, 72, "orb")
+        key = self.orb_mode(), self.frame
+        if key == self.orb_key:
+            return
+        image = self.orb_image(*key)
+        if self.orb_item is None:
+            self.orb_item = self.canvas.create_image(
+                self.s(W / 2), self.s(ORB_Y), image=image, tags="orb")
+        else:
+            self.canvas.itemconfigure(self.orb_item, image=image)
+        self.orb_key = key
+
+    def stop_pulse(self, event=None):
+        if self.pulse_after is not None:
+            self.root.after_cancel(self.pulse_after)
+            self.pulse_after = None
+        self.frame = 0
+        self.active_seconds = 0
+
+    def elapsed_text(self):
+        hours, rest = divmod(self.active_seconds, 3600)
+        return f"{hours:02}:{rest // 60:02}:{rest % 60:02}"
 
     def animate(self):
+        self.pulse_after = None
         if self.stop_button.state == "disabled":
-            self.animating, self.frame = False, 0
+            self.frame = 0
+            self.draw_orb()
             return
-        self.frame = (self.frame + 1) % PULSE_FRAMES
+        interval = PULSE_PERIOD / PULSE_FRAMES
+        elapsed = time.monotonic() - self.pulse_start
+        if int(elapsed) != self.active_seconds:
+            self.active_seconds = int(elapsed)
+            self.canvas.itemconfigure("elapsed", text=self.elapsed_text())
+        tick = int(elapsed / interval)
+        self.frame = tick % PULSE_FRAMES
         self.draw_orb()
-        self.root.after(90, self.animate)
+        # Descontar el tiempo de dibujo y saltar fotogramas atrasados.
+        deadline = self.pulse_start + (tick + 1) * interval
+        delay = max(1, math.ceil((deadline - time.monotonic()) * 1000))
+        self.pulse_after = self.root.after(delay, self.animate)
 
     # -- contenido que cambia
     def redraw(self):
@@ -456,7 +495,11 @@ class View:
                    lambda b, s: b.circle(b.w / 2, b.h / 2, s(3.5), tone))
         self.text(left + 24, 33, pill, 12, tone)
 
+        if not on:
+            self.stop_pulse()
         self.draw_orb()
+        if self.focus == "orb":
+            self.outline(W / 2 - 72, ORB_Y - 72, W / 2 + 72, ORB_Y + 72, 72, "orb")
         if self.status.color == ERROR:
             title, hint = "Algo salió mal", "Revisa los detalles abajo"
         elif on:
@@ -480,15 +523,20 @@ class View:
                                     anchor="nw", width=self.s(W - 126),
                                     font=self.font(13, True), tags="ui")
 
-        self.text(24, 629, "Audio local, sin Internet", 12, FAINT)
+        connected = on and self.receiver_connected
+        self.text(24, 629, "Receptor conectado" if connected else "Sin receptor",
+                  12, LIVE if connected else MUTED)
+        if on:
+            self.text(W / 2, 629, self.elapsed_text(), 12, MUTED,
+                      anchor="center", tags=("ui", "elapsed"))
         hot = self.hover == "details"
         self.text(W - 24, 629, "Detalles", 13, TEXT if hot else VIOLET_LIGHT, True, "e")
         if self.focus == "details":
             self.outline(W - 88, 615, W - 16, 644, 14, "details")
 
-        if on and not self.animating:
-            self.animating = True
-            self.root.after(90, self.animate)
+        if on and self.pulse_after is None:
+            self.pulse_start = time.monotonic()
+            self.animate()
 
     def draw_connection(self):
         address = self.address.get()

@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#07060b">
   <title>Auralink</title>
+  <meta name="apple-mobile-web-app-title" content="Auralink">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
   <style>
     :root { color-scheme: dark; font-family: -apple-system, system-ui, sans-serif;
       --bg: #07060b; --surface: #110f1a; --line: #28223b; --violet: #8b5cf6; --violet-light: #b39bff;
@@ -31,10 +35,6 @@
     button:focus-visible, input:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; }
     button:disabled { opacity: .55; }
     main:has(.dot.on) button { background: linear-gradient(#a87dff, #5b21b6); box-shadow: 0 0 90px #8b5cf6aa; }
-    main:has(.dot.on) .orb i { animation: wave 2.7s ease-out infinite; }
-    main:has(.dot.on) .orb i:nth-child(2) { animation-delay: -.9s; }
-    main:has(.dot.on) .orb i:nth-child(3) { animation-delay: -1.8s; }
-    @keyframes wave { from { opacity: .6; transform: scale(1); } to { opacity: 0; transform: scale(1.6); } }
     .status { display: flex; align-self: center; align-items: center; gap: 9px; font-size: 14px; font-variant-numeric: tabular-nums;
       padding: 8px 15px; border-radius: 99px; background: #1b1729; border: 1px solid var(--line); position: relative; }
     .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
@@ -78,6 +78,62 @@
   const volumeValue = document.getElementById('volumeValue');
   const meter = document.getElementById('meter');
   let socket = null, context = null, gain = null, nextTime = 0, active = false;
+  let releaseWaves = null;
+
+  function startWaves(ctx, input) {
+    let analyser, frame = null, motion;
+    const rings = document.querySelectorAll('.orb i');
+    function pause() {
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = null;
+      for (const ring of rings) {
+        ring.style.removeProperty('transform');
+        ring.style.removeProperty('opacity');
+      }
+    }
+    function release() {
+      pause();
+      document.removeEventListener('visibilitychange', sync);
+      if (motion) motion.removeListener(sync);
+      if (analyser) {
+        try { input.disconnect(analyser); } catch (_) {}
+      }
+    }
+    let samples, level = 0;
+    function draw() {
+      try {
+        analyser.getByteTimeDomainData(samples);
+        let sum = 0;
+        for (const sample of samples) sum += (sample - 128) ** 2;
+        const target = Math.min(1, Math.sqrt(sum / samples.length) / 30);
+        const next = target === 0 ? 0 : level * .7 + target * .3;
+        if (next !== level) {
+          level = next;
+          rings.forEach((ring, i) => {
+            ring.style.transform = 'scale(' + (1.18 + i * .18 + level * (.07 + i * .02)) + ')';
+            ring.style.opacity = [.22, .13, .07][i] + level * .32;
+          });
+        }
+        frame = requestAnimationFrame(draw);
+      } catch (_) { release(); }
+    }
+    function sync() {
+      pause();
+      level = 0;
+      if (!document.hidden && !motion.matches) draw();
+    }
+    try {
+      motion = matchMedia('(prefers-reduced-motion: reduce)');
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      samples = new Uint8Array(analyser.fftSize);
+      input.connect(analyser); // Rama de medición sin salida al altavoz.
+      motion.addListener(sync);
+      document.addEventListener('visibilitychange', sync);
+      sync();
+      return release;
+    } catch (_) { release(); return null; }
+  }
 
   function setStatus(text, connected=false) {
     status.textContent = text;
@@ -91,18 +147,26 @@
 
   function stop() {
     active = false;
-    if (socket) { socket.close(); socket = null; }
+    if (releaseWaves) { releaseWaves(); releaseWaves = null; }
+    if (socket) {
+      socket.onclose = socket.onopen = socket.onmessage = socket.onerror = null;
+      socket.close();
+      socket = null;
+    }
     if (context) { context.close(); context = null; gain = null; }
     button.textContent = 'Conectar y reproducir';
     setStatus('Desconectado');
     meter.style.width = '0%';
   }
 
+  window.addEventListener('pagehide', stop);
   button.addEventListener('click', async () => {
     if (active) { stop(); return; }
+    if (context) return;
     try {
-      context = new (window.AudioContext || window.webkitAudioContext)({sampleRate: 48000});
-      await context.resume();
+      const ctx = context = new (window.AudioContext || window.webkitAudioContext)({sampleRate: 48000});
+      await ctx.resume();
+      if (ctx !== context) return;
       gain = context.createGain();
       gain.gain.value = Number(volume.value)/100;
       gain.connect(context.destination);
@@ -115,6 +179,7 @@
         active = true;
         button.textContent = 'Desconectar';
         setStatus('Conectado · esperando audio', true);
+        releaseWaves = startWaves(context, gain);
       };
       socket.onmessage = event => {
         if (!context || !gain || !(event.data instanceof ArrayBuffer)) return;
@@ -138,7 +203,7 @@
         setStatus('Reproduciendo · búfer ' + Math.round(queuedMs) + ' ms', true);
       };
       socket.onerror = () => setStatus('Error de conexión');
-      socket.onclose = () => { if (active) stop(); };
+      socket.onclose = stop;
     } catch (error) {
       setStatus('No se pudo iniciar: ' + error.message);
       stop();

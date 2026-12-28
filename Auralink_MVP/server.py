@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import suppress
 import socket
 import sys
 import threading
@@ -79,20 +80,19 @@ async def index(_request):
     return web.FileResponse(ROOT / "receiver" / "index.html")
 
 
-async def websocket_handler(request):
-    ws = web.WebSocketResponse(heartbeat=20)
-    await ws.prepare(request)
-    queue = asyncio.Queue(maxsize=5)
-    clients.add(queue)
-    print("[Auralink] iPhone conectado.")
+async def touch_icon(_request):
+    return web.FileResponse(ROOT / "receiver" / "apple-touch-icon.png")
+
+
+async def send_audio(ws, queue):
     try:
-        async for _message in ws:
-            # El MVP solo transmite audio PC -> iPhone.
-            pass
+        while not ws.closed:
+            packet = await queue.get()
+            await ws.send_bytes(packet)
+    except ConnectionResetError:
+        pass
     finally:
-        clients.discard(queue)
-        print("[Auralink] Receptor desconectado.")
-    return ws
+        await ws.close()
 
 
 async def stream_handler(request):
@@ -100,16 +100,18 @@ async def stream_handler(request):
     await ws.prepare(request)
     queue = asyncio.Queue(maxsize=5)
     clients.add(queue)
-    print("[Auralink] Receptor conectado.")
+    print(f"[Auralink] Receptores: {len(clients)}", flush=True)
+    sender = asyncio.create_task(send_audio(ws, queue))
     try:
-        while not ws.closed:
-            packet = await queue.get()
-            await ws.send_bytes(packet)
-    except (ConnectionResetError, asyncio.CancelledError):
-        pass
+        # Procesar cierre y pong incluso si no llegan paquetes de audio.
+        async for _ in ws:
+            pass
     finally:
         clients.discard(queue)
-        print("[Auralink] Receptor desconectado.")
+        print(f"[Auralink] Receptores: {len(clients)}", flush=True)
+        sender.cancel()
+        with suppress(asyncio.CancelledError):
+            await sender
     return ws
 
 
@@ -131,6 +133,7 @@ async def on_cleanup(app):
 
 app = web.Application()
 app.router.add_get("/", index)
+app.router.add_get("/apple-touch-icon.png", touch_icon)
 app.router.add_get("/ws", stream_handler)
 app.on_startup.append(on_startup)
 app.on_cleanup.append(on_cleanup)

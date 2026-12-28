@@ -9,7 +9,7 @@ OutputDir=installer
 OutputBaseFilename=Auralink-Setup
 UninstallDisplayIcon={app}\Auralink.exe
 WizardStyle=modern
-SetupIconFile=auralink-setup.ico
+SetupIconFile=auralink.ico
 
 [Tasks]
 Name: "desktopicon"; Description: "Crear un acceso directo en el escritorio"; Flags: unchecked
@@ -20,6 +20,7 @@ Source: "dist\Auralink\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 [Icons]
 Name: "{userprograms}\Auralink"; Filename: "{app}\Auralink.exe"; WorkingDir: "{app}"
 Name: "{userdesktop}\Auralink"; Filename: "{app}\Auralink.exe"; WorkingDir: "{app}"; Tasks: desktopicon
-Name: "{userdesktop}\Desinstalar Auralink"; Filename: "{uninstallexe}"
+Name: "{userprograms}\Desinstalar Auralink"; Filename: "{uninstallexe}"
+
 [Run]
 Filename: "{app}\Auralink.exe"; Description: "Abrir Auralink"; Flags: nowait postinstall skipifsilent
