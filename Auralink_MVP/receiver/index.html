@@ -3,38 +3,70 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#10131b">
+  <meta name="theme-color" content="#07060b">
   <title>Auralink</title>
   <style>
-    :root { color-scheme: dark; font-family: system-ui, -apple-system, sans-serif; }
+    :root { color-scheme: dark; font-family: -apple-system, system-ui, sans-serif;
+      --bg: #07060b; --surface: #110f1a; --line: #28223b; --violet: #8b5cf6; --violet-light: #b39bff;
+      --text: #f5f3fa; --muted: #948da9; --live: #5ee6a8; }
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 50% 0%, #202b42, #10131b 55%); color: #f5f7fb; display: grid; place-items: center; padding: 22px; }
-    main { width: min(100%, 440px); background: #191f2c; border: 1px solid #30394c; border-radius: 28px; padding: 28px; box-shadow: 0 24px 70px #0007; }
-    .eyebrow { color: #9caecb; letter-spacing: .16em; font-size: 11px; font-weight: 700; }
-    h1 { font-size: 34px; margin: 8px 0 4px; }
-    .sub { color: #aab5c8; margin: 0 0 26px; line-height: 1.5; }
-    .status { display: flex; align-items: center; gap: 10px; color: #b8c4d8; font-size: 14px; margin: 18px 0; }
-    .dot { width: 9px; height: 9px; border-radius: 50%; background: #e0a34c; box-shadow: 0 0 12px currentColor; }
-    .dot.on { background: #49d69a; }
-    button { width: 100%; border: 0; border-radius: 16px; padding: 16px; background: #7c9cff; color: #0c1425; font-size: 16px; font-weight: 800; cursor: pointer; }
+    html { background: var(--bg); }
+    body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; color: var(--text);
+      padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+      background: radial-gradient(circle at 50% 34%, #4c1d9566, transparent 62%), var(--bg); }
+    main { width: min(100%, 400px); display: flex; flex-direction: column; text-align: center; }
+    .brand { display: flex; align-items: center; justify-content: center; gap: 10px; }
+    .brand svg { width: 30px; height: 20px; }
+    h1 { font-size: 22px; letter-spacing: -.01em; margin: 0; }
+    .sub { color: var(--muted); font-size: 14px; margin: 8px 0 0; line-height: 1.5; }
+    .orb { position: relative; display: grid; place-items: center; height: 290px; }
+    .orb i { position: absolute; width: 180px; height: 180px; border-radius: 50%; border: 1px solid var(--violet-light); opacity: .22; transform: scale(1.18); }
+    .orb i:nth-child(2) { opacity: .13; transform: scale(1.36); }
+    .orb i:nth-child(3) { opacity: .07; transform: scale(1.54); }
+    button { position: relative; width: 180px; height: 180px; border-radius: 50%; padding: 22px; cursor: pointer;
+      border: 1.5px solid #c4b0ff88; background: linear-gradient(#8b5cf6, #3b1680); color: #fff;
+      font-family: inherit; font-size: 18px; font-weight: 700; line-height: 1.25; box-shadow: 0 0 60px #8b5cf655;
+      -webkit-tap-highlight-color: transparent; transition: transform .12s, box-shadow .3s; }
+    button:active { transform: scale(.96); }
+    button:focus-visible, input:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; }
     button:disabled { opacity: .55; }
-    .meter { height: 7px; background: #30394c; border-radius: 9px; overflow: hidden; margin: 22px 0 8px; }
-    .meter span { display: block; height: 100%; width: 0%; background: linear-gradient(90deg,#7c9cff,#49d69a); transition: width .12s; }
-    label { display: flex; justify-content: space-between; color: #aab5c8; font-size: 13px; margin-top: 24px; }
-    input { width: 100%; accent-color: #7c9cff; margin-top: 12px; }
-    .note { color: #8290a8; font-size: 12px; line-height: 1.5; margin-top: 22px; }
+    main:has(.dot.on) button { background: linear-gradient(#a87dff, #5b21b6); box-shadow: 0 0 90px #8b5cf6aa; }
+    main:has(.dot.on) .orb i { animation: wave 2.7s ease-out infinite; }
+    main:has(.dot.on) .orb i:nth-child(2) { animation-delay: -.9s; }
+    main:has(.dot.on) .orb i:nth-child(3) { animation-delay: -1.8s; }
+    @keyframes wave { from { opacity: .6; transform: scale(1); } to { opacity: 0; transform: scale(1.6); } }
+    .status { display: flex; align-self: center; align-items: center; gap: 9px; font-size: 14px; font-variant-numeric: tabular-nums;
+      padding: 8px 15px; border-radius: 99px; background: #1b1729; border: 1px solid var(--line); position: relative; }
+    .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.on { background: var(--live); box-shadow: 0 0 10px var(--live); }
+    .panel { margin-top: 24px; padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; text-align: left; }
+    .meter { height: 6px; background: var(--line); border-radius: 9px; overflow: hidden; }
+    .meter span { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #5b21b6, var(--violet-light)); transition: width .12s; }
+    label { display: flex; justify-content: space-between; color: var(--muted); font-size: 14px; margin-top: 20px; }
+    label strong { color: var(--text); font-variant-numeric: tabular-nums; }
+    input { -webkit-appearance: none; appearance: none; width: 100%; height: 30px; margin: 6px 0 0; background: transparent; }
+    input::-webkit-slider-runnable-track { height: 6px; border-radius: 9px; background: #3a2a6b; }
+    input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border-radius: 50%; background: #fff; border: 5px solid var(--violet); }
+    input::-moz-range-track { height: 6px; border-radius: 9px; background: #3a2a6b; }
+    input::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 5px solid var(--violet); }
+    .note { color: var(--muted); font-size: 12px; line-height: 1.6; margin: 18px 6px 0; }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
   </style>
 </head>
 <body>
 <main>
-  <div class="eyebrow">LOCAL AUDIO • PRIVATE NETWORK</div>
-  <h1>Auralink</h1>
-  <p class="sub">Convierte tu iPhone en receptor de audio para tu PC.</p>
-  <div class="status"><span id="dot" class="dot"></span><span id="status">Desconectado</span></div>
-  <button id="toggle">Conectar y reproducir</button>
-  <div class="meter"><span id="meter"></span></div>
-  <label for="volume"><span>Volumen</span><strong id="volumeValue">80%</strong></label>
-  <input id="volume" type="range" min="0" max="100" value="80">
+  <div class="brand">
+    <svg viewBox="0 0 30 20" fill="none" stroke-width="2.4" aria-hidden="true"><circle cx="10" cy="10" r="8" stroke="#8b5cf6"/><circle cx="20" cy="10" r="8" stroke="#b39bff"/></svg>
+    <h1>Auralink</h1>
+  </div>
+  <p class="sub">Tu iPhone como altavoz de tu PC</p>
+  <div class="orb"><i></i><i></i><i></i><button id="toggle">Conectar y reproducir</button></div>
+  <div class="status" role="status"><span id="dot" class="dot"></span><span id="status">Desconectado</span></div>
+  <div class="panel">
+    <div class="meter"><span id="meter"></span></div>
+    <label for="volume"><span>Volumen</span><strong id="volumeValue">80%</strong></label>
+    <input id="volume" type="range" min="0" max="100" value="80">
+  </div>
   <p class="note">Mantén esta página abierta mientras escuchas. Para empezar, toca el botón: iOS exige una interacción del usuario antes de reproducir audio.</p>
 </main>
 <script>
