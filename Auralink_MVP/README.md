@@ -2,7 +2,7 @@
 
 **Tu dispositivo como altavoz de tu PC.**
 
-Auralink envía el audio de Windows al navegador de otro dispositivo por la red local. Nació porque mi PC no tenía Bluetooth y quería escuchar su audio en mi radio. Ahora el PC manda el sonido al teléfono por la red, y el teléfono puede enviarlo al radio por Bluetooth.
+Auralink envía el audio de Windows al navegador de otro dispositivo por la red local. Nació porque mi PC no tenía Bluetooth y quería escuchar su audio en mi altavoz. Ahora el PC manda el sonido al teléfono por la red, y el teléfono puede enviarlo al altavoz por Bluetooth.
 
 **Windows → red local → navegador → altavoz del dispositivo o radio Bluetooth**
 
