@@ -23,6 +23,8 @@
     .brand svg { width: 30px; height: 20px; }
     h1 { font-size: 22px; letter-spacing: -.01em; margin: 0; }
     .sub { color: var(--muted); font-size: 14px; margin: 8px 0 0; line-height: 1.5; }
+    select { align-self: center; margin-top: 18px; padding: 10px 16px; border-radius: 14px;
+      color: var(--text); background: var(--surface); border: 1px solid var(--line); font: inherit; }
     .orb { position: relative; display: grid; place-items: center; height: 290px; }
     .orb i { position: absolute; width: 180px; height: 180px; border-radius: 50%; border: 1px solid var(--violet-light); opacity: .22; transform: scale(1.18); }
     .orb i:nth-child(2) { opacity: .13; transform: scale(1.36); }
@@ -60,14 +62,18 @@
     <h1>Auralink</h1>
   </div>
   <p class="sub">Tu dispositivo como altavoz de tu PC</p>
+  <select id="mode" aria-label="Modo de reproducción">
+    <option value="pcm">Baja latencia</option>
+    <option value="hls">Pantalla apagada (beta)</option>
+  </select>
   <div class="orb"><i></i><i></i><i></i><button id="toggle">Conectar y reproducir</button></div>
   <div class="status" role="status"><span id="dot" class="dot"></span><span id="status">Desconectado</span></div>
-  <div class="panel">
+  <div class="panel" id="controls">
     <div class="meter"><span id="meter"></span></div>
     <label for="volume"><span>Volumen</span><strong id="volumeValue">80%</strong></label>
     <input id="volume" type="range" min="0" max="100" value="80">
   </div>
-  <p class="note">Mantén esta página abierta mientras escuchas. Para empezar, toca Conectar y reproducir.</p>
+  <p class="note" id="note">Mantén esta página abierta mientras escuchas. Para empezar, toca Conectar y reproducir.</p>
 </main>
 <script>
 (() => {
@@ -77,6 +83,11 @@
   const volume = document.getElementById('volume');
   const volumeValue = document.getElementById('volumeValue');
   const meter = document.getElementById('meter');
+  const mode = document.getElementById('mode');
+  const note = document.getElementById('note');
+  const controls = document.getElementById('controls');
+  const defaultNote = note.textContent;
+  let player = null, betaWarning = '', betaReady = false;
   let socket = null, context = null, gain = null, nextTime = 0, active = false;
   let releaseWaves = null;
 
@@ -147,22 +158,86 @@
 
   function stop() {
     active = false;
+    if (player) {
+      player.onplaying = player.onwaiting = player.onpause = player.onerror = null;
+      player.pause();
+      player.removeAttribute('src');
+      player.load();
+      player = null;
+    }
     if (releaseWaves) { releaseWaves(); releaseWaves = null; }
     if (socket) {
       socket.onclose = socket.onopen = socket.onmessage = socket.onerror = null;
       socket.close();
       socket = null;
     }
+    if (gain) gain.disconnect();
     if (context) { context.close(); context = null; gain = null; }
     button.textContent = 'Conectar y reproducir';
     setStatus('Desconectado');
     meter.style.width = '0%';
   }
 
+  function updateMode() {
+    const beta = mode.value === 'hls';
+    controls.hidden = beta;
+    button.disabled = beta && !betaReady;
+    if (!active) {
+      setStatus(beta && !betaReady && !betaWarning ? 'Preparando audio…' : 'Desconectado');
+    }
+    note.textContent = beta
+      ? betaWarning || 'La beta puede añadir varios segundos de retraso. Ajusta el volumen en el dispositivo.'
+      : defaultNote;
+  }
+
+  async function checkBeta() {
+    try {
+      const response = await fetch('/hls/status', {cache: 'no-store'});
+      const result = await response.json();
+      betaReady = result.ready;
+      betaWarning = result.warning;
+    } catch (_) {
+      betaReady = false;
+      betaWarning = 'No se pudo consultar la beta. Comprueba la conexión con Auralink.';
+    }
+    updateMode();
+    if (!betaReady && !betaWarning) setTimeout(checkBeta, 1000);
+  }
+
+  mode.addEventListener('change', () => {
+    const resume = active || context !== null;
+    stop();
+    updateMode();
+    if (resume && !button.disabled) button.click();
+  });
+
+  function playBeta() {
+    const audio = player = new Audio('/hls/live.m3u8');
+    active = true;
+    button.textContent = 'Desconectar';
+    setStatus('Preparando audio…');
+    const failed = () => {
+      if (player !== audio) return;
+      stop();
+      checkBeta().then(() => {
+        if (mode.value === 'hls' && !active && betaReady) {
+          setStatus('No se pudo reproducir. Prueba de nuevo en Safari.');
+        }
+      });
+    };
+    audio.onplaying = () => setStatus('Reproduciendo', true);
+    audio.onwaiting = () => setStatus('Esperando audio…');
+    audio.onpause = () => setStatus('En pausa');
+    audio.onerror = failed;
+    audio.play().catch(failed);
+  }
+
+  checkBeta();
   window.addEventListener('pagehide', stop);
   button.addEventListener('click', async () => {
     if (active) { stop(); return; }
     if (context) return;
+    if (mode.value === 'hls') { playBeta(); return; }
     try {
       const ctx = context = new (window.AudioContext || window.webkitAudioContext)({sampleRate: 48000});
       await ctx.resume();

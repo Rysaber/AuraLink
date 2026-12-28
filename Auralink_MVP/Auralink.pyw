@@ -91,9 +91,9 @@ class Panel:
                 command = [sys.executable, "-u", str(ROOT / "server.py")]
             self.proc = subprocess.Popen(
                 command,
-                cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
-                env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+                env={**os.environ, "PYTHONIOENCODING": "utf-8", "AURALINK_PANEL": "1"},
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except OSError as err:
             self.lines.append(str(err))
@@ -149,6 +149,9 @@ class Panel:
         self.events = queue.Queue()
         if proc is not None:
             try:
+                proc.stdin.close()
+                proc.wait(timeout=6)
+            except subprocess.TimeoutExpired:
                 proc.terminate()
             except OSError:
                 pass
