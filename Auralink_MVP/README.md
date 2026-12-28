@@ -1,41 +1,76 @@
-# Auralink MVP
+# Auralink
 
-Prototipo local para enviar el audio de Windows a un iPhone usando la misma red Wi-Fi.
+**Tu dispositivo como altavoz de tu PC.**
 
-## Requisitos
-- Windows 10/11
-- Python 3.10 o superior
-- iPhone y PC conectados a la misma red Wi-Fi
-- Para mejor estabilidad, Wi-Fi 5 GHz
+Auralink envía el audio de Windows al navegador de otro dispositivo por la red local. Nació porque mi PC no tenía Bluetooth y quería escuchar su audio en mi radio. Ahora el PC manda el sonido al teléfono por la red, y el teléfono puede enviarlo al radio por Bluetooth.
 
-## Inicio
-1. Instala Python desde https://www.python.org/downloads/ (activa "Add Python to PATH").
-2. Descomprime esta carpeta.
-3. Ejecuta `run.bat`.
-4. La primera ejecución instala las dependencias gratuitas.
-5. Permite el acceso de Python en el Firewall de Windows para redes privadas si Windows lo pregunta.
-6. Abre en Safari del iPhone la dirección que aparece en la consola, por ejemplo `http://192.168.1.10:8765`.
-7. Toca "Conectar y reproducir".
+**Windows → red local → navegador → altavoz del dispositivo o radio Bluetooth**
 
-## Qué hace esta versión
-- Captura la mezcla de salida de Windows mediante loopback WASAPI a través de SoundCard.
-- Envía PCM float32, 48 kHz, estéreo por WebSocket en bloques de 20 ms.
-- Reproduce en Safari usando Web Audio API.
-- Descarta paquetes atrasados para evitar que el retardo crezca indefinidamente.
+La transmisión es local: Auralink no requiere una cuenta ni una suscripción.
 
-## Limitaciones conocidas
-- Es un MVP experimental, no una aplicación terminada.
-- El búfer inicial es de aproximadamente 160 ms; el retardo real dependerá del iPhone, Wi-Fi, navegador y salida de audio.
-- PCM estéreo 48 kHz float32 usa aproximadamente 3.07 Mbit/s antes de la sobrecarga de red.
-- Mantén Safari abierto y la pantalla activa durante las pruebas.
-- No incluye todavía emparejamiento seguro, reconexión automática, selección de dispositivo ni códec Opus.
-- No transmite audio protegido por algunos sistemas DRM si Windows o el controlador bloquean la captura loopback.
+## Instalar y usar
 
-## Solución de problemas
-- Si el servidor no inicia, revisa el mensaje de error de Python.
-- Si el iPhone no abre la página, comprueba que ambos estén en la misma Wi-Fi y que el firewall permita Python en redes privadas.
-- Si no se oye nada, comprueba que Windows tenga seleccionado el dispositivo de salida correcto.
-- No publiques el puerto en Internet: este prototipo está pensado solo para tu red local.
+1. Abre [Releases](https://github.com/Rysaber/AuraLink/releases) y descarga **`Auralink-Setup.exe`** desde **Assets** de la versión **v0.2.0**. Si el repositorio es privado, necesitas acceso para descargarlo.
+2. Ejecuta el instalador y abre **Auralink** desde el menú Inicio. Para usar la versión instalada no necesitas Python, VS Code ni una consola.
+3. Conecta el PC y el dispositivo receptor a la **misma red local**. El PC puede estar por Ethernet y el receptor por Wi-Fi, siempre que estén en la misma red de casa.
+4. En Windows, pulsa **Iniciar**. Escanea el **QR** con el otro dispositivo o copia la dirección y ábrela en su navegador.
+5. Toca **Conectar y reproducir** y pon algo a sonar en Windows. La ventana del PC mostrará **Receptor conectado**. Si quieres usar un radio Bluetooth, emparéjalo con el dispositivo receptor.
+6. Cuando termines, pulsa **Detener** en la ventana de Windows.
 
-## Siguiente etapa
-Medir la latencia real y estabilidad. Después añadiremos Opus en modo estéreo de alta calidad y ajustaremos el búfer de reproducción.
+> **SmartScreen:** el instalador de esta versión no está firmado. Windows puede mostrar «Editor desconocido». Descárgalo solo de la Release oficial del repositorio y no desactives las protecciones de Windows.
+
+## Qué incluye la v0.2.0
+
+- Ventana de Windows con icono propio, animación más suave, temporizador de captura y estado del receptor.
+- Conexión por QR o enlace, con el nombre de la salida de audio de Windows a la vista.
+- Receptor web con control de volumen y ondas que reaccionan al audio.
+- Audio **PCM estéreo a 48 kHz**, sin compresión con pérdida en el tramo de Windows al navegador. El tramo Bluetooth es independiente.
+- Corrección del aviso de error que podía aparecer al cortarse una conexión, aunque el audio siguiera funcionando.
+
+## Compatibilidad y límites
+
+- Probado con **Windows 11 y Safari en iPhone**. Otros receptores, como Chrome en Android, se pueden probar con el mismo enlace, pero no están validados aquí.
+- Mantén abierta la página mientras escuchas. La reproducción puede pausarse al bloquear el teléfono o poner el navegador en segundo plano.
+- La red, el búfer y el Bluetooth pueden añadir retraso. El resultado puede variar según el equipo y la conexión.
+- El servidor no pide un código de conexión. **Úsalo solo en una red privada de confianza y no expongas el puerto a Internet.**
+
+## Si algo falla
+
+| Si ves esto | Prueba esto |
+| --- | --- |
+| El dispositivo no abre la página | Confirma que esté en la misma red y usa el QR o la dirección que muestra Auralink, no `localhost`. Si Windows pregunta por el firewall, permite el acceso solo en redes privadas de confianza. |
+| La página abre, pero no suena | Toca **Conectar y reproducir** y comprueba que Windows esté emitiendo audio por la salida que muestra Auralink. Si cambiaste de audífonos o altavoces, detén e inicia la transmisión. |
+| Windows muestra **Sin receptor** | Abrir la página no inicia la transmisión al navegador. Pulsa **Conectar y reproducir** en el dispositivo. |
+| Auralink no inicia | Cierra cualquier otra copia de Auralink, incluida la consola de `run.bat`, y revisa **Detalles**. |
+
+**Para desinstalar:** en Windows, abre **Configuración → Aplicaciones → Aplicaciones instaladas → Auralink → Desinstalar**.
+
+## Ejecutar desde el código
+
+Esta sección es para desarrollo, no para quienes instalaron el Setup. Desde la raíz del repositorio, con Python instalado en Windows:
+
+```powershell
+cd .\Auralink_MVP
+py -m pip install -r requirements.txt
+py .\Auralink.pyw
+```
+
+Si necesitas reconstruir el instalador, instala PyInstaller en ese mismo entorno y compila los dos archivos `.spec` en este orden, desde `Auralink_MVP` y con la app cerrada:
+
+```powershell
+py -m pip install pyinstaller
+py -m PyInstaller --noconfirm --clean Auralink.spec
+py -m PyInstaller --noconfirm --clean --distpath .\dist\Auralink AuralinkServer.spec
+```
+
+Prueba `dist\Auralink\Auralink.exe`. Luego abre [auralink.iss](Auralink_MVP/auralink.iss) en Inno Setup y compila para generar `installer\Auralink-Setup.exe`.
+
+- [Ventana de Windows](Auralink_MVP/Auralink.pyw) y [diseño de la interfaz](Auralink_MVP/aura_ui.py): Python y Tkinter.
+- [Servidor de audio](Auralink_MVP/server.py): captura de Windows y transmisión por WebSocket.
+- [Receptor web](Auralink_MVP/receiver/index.html): reproducción, volumen y visualizador.
+
+## Sugerencias
+
+Si tienes una idea o encuentras un problema, escríbeme a **[rysaberr@gmail.com](mailto:rysaberr@gmail.com)** con el asunto **Auralink**. Si es un fallo, cuéntame qué versión usaste, qué dispositivo conectaste y qué pasó.
+
+**Proyecto personal de Rysaber.**
